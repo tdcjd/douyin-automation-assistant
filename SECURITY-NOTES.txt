@@ -1,0 +1,28 @@
+============================================================
+ 上传 GitHub 前须知（本包已做过脱敏，但请再看一眼）
+============================================================
+
+本包内含：
+  · 源码：app.py / main.py / douyin_auto/ / server/
+  · 必要工具：tools/publish_update.py、deploy_account_server.py、make_dev_kit.py、
+              fix_ps1_bom.py、backup_server_before_migration.py
+  · 启动脚本、打包脚本、requirements.txt
+  · 全新 README.md、.gitignore
+
+本包【不含】：
+  · 账号数据（data/users.json、users_key.txt、login_state.json、session.json）
+  · 浏览器登录态（accounts/）
+  · 配置（config.yaml，可能含 API Key）
+  · 日志 / 调试 dump / 报表 / 迁移备份
+  · 服务器密码 / API Key / cookie
+
+已做脱敏：
+  · 服务器公网 IP → 127.0.0.1（请改成你自己的）
+  · 开发者账号、抖音号、账号目录名 → 占位值
+  · 真实昵称 → 通用占位
+  · 本机绝对路径 → <PROJECT_ROOT>
+
+建议：
+  1. 先建【私有仓库】push 一遍，用 GitHub Secret Scanning / gitleaks 扫一次
+  2. 确认无误后再改成 Public
+  3. 之后每次提交前确认 .gitignore 生效（data/、accounts/、config.yaml 不要进仓库）
