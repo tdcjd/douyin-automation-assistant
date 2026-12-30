@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>抖音自动化智能体</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#171a21; --card2:#1e222b; --line:#2a2f3a;
+    --text:#e8ecf3; --muted:#9aa4b2; --accent:#fe2c55; --accent2:#25f4ee;
+    --ok:#2bd67b; --warn:#f5a623; --err:#ff5c5c; --bubble:#1f2632;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:14px/1.65 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    display:flex; flex-direction:column;
+  }
+  header{
+    display:flex; align-items:center; gap:12px; padding:10px 18px;
+    border-bottom:1px solid var(--line); background:rgba(15,17,21,.96); z-index:10; flex:0 0 auto;
+  }
+  header h1{font-size:15px; margin:0; font-weight:600; white-space:nowrap}
+  header .sub{color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .tabs{display:flex; gap:6px; margin-left:14px}
+  .tab{padding:6px 14px; border-radius:999px; cursor:pointer; font-size:13px;
+       background:transparent; border:1px solid var(--line); color:var(--muted)}
+  .tab.active{background:var(--card2); color:var(--text); border-color:#3a4252}
+  .pill{
+    margin-left:auto; padding:5px 12px; border-radius:999px; font-size:12px;
+    background:var(--card2); border:1px solid var(--line); color:var(--muted);
+    max-width:42vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .pill.running{color:#0b0e12; background:var(--accent2); border-color:transparent; font-weight:600}
+  .pill.ok{color:#06210f; background:var(--ok); border-color:transparent}
+  .pill.warn{color:#241800; background:var(--warn); border-color:transparent}
+  .pill.err{color:#2a0505; background:var(--err); border-color:transparent}
+  body.theme-sky{--bg:#0a1522;--card:#102132;--card2:#16304a;--line:#22415f;--text:#e6f2ff;--muted:#8ab4d9;--accent:#2f9bff;--bubble:#122a42}
+  body.theme-light{--bg:#f4f6fa;--card:#ffffff;--card2:#eaeff6;--line:#d3dbe6;--text:#1b2430;--muted:#62708a;--accent:#fe2c55;--bubble:#eef2f8}
+  body.theme-green{--bg:#0c1512;--card:#13211c;--card2:#1a2f27;--line:#274238;--text:#e6f5ee;--muted:#8fb3a5;--accent:#2bd67b;--bubble:#172a23}
+  #questions-panel{position:fixed;right:18px;bottom:96px;max-width:520px;max-height:46vh;overflow:auto;
+    background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;
+    flex-direction:column;gap:6px;z-index:50;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  #questions-panel button{text-align:left;font-size:12.5px;padding:8px 10px;border-radius:8px;background:var(--card);color:var(--text)}
+  #msg{margin:0; padding:8px 18px; font-size:13px; border-bottom:1px solid var(--line);
+       background:#182030; color:#cfe3ff; flex:0 0 auto}
+  #msg.warn{background:#2a2410; color:#ffe6a8}
+  #msg.err{background:#2c1517; color:#ffc9c9}
+  #msg.ok{background:#102a1c; color:#b9f5d0}
+  #settings{display:none; padding:12px 18px; border-bottom:1px solid var(--line); background:var(--card); flex:0 0 auto}
+  .row2{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+  input,select,textarea{
+    background:var(--card2); color:var(--text); border:1px solid var(--line);
+    border-radius:10px; padding:9px 12px; font:inherit; outline:none;
+  }
+  input:focus,select:focus,textarea:focus{border-color:#4a5468}
+  button{font:inherit; border-radius:10px; padding:9px 16px; cursor:pointer;
+         border:1px solid var(--line); background:var(--card2); color:var(--text); transition:.15s}
+  button:hover:not(:disabled){border-color:#49505f}
+  button:disabled{opacity:.45; cursor:not-allowed}
+  .ghost{background:transparent}
+  .danger{color:var(--err); border-color:#4a2a2a}
+
+  /* ---------- 对话 ---------- */
+  #view-chat{flex:1 1 auto; overflow-y:auto; padding:22px 0 8px}
+  .chat-wrap{max-width:880px; margin:0 auto; padding:0 18px; display:flex; flex-direction:column; gap:14px}
+  .msg{display:flex; gap:10px; align-items:flex-start}
+  .msg .who{
+    flex:0 0 auto; width:30px; height:30px; border-radius:9px; display:grid; place-items:center;
+    font-size:12px; font-weight:700; background:linear-gradient(135deg,#fe2c55,#ff7aa2); color:#fff;
+  }
+  .msg.user{flex-direction:row-reverse}
+  .msg.user .who{background:#2b3444; color:#cfe3ff}
+  .bubble{
+    background:var(--bubble); border:1px solid var(--line); border-radius:14px;
+    padding:11px 14px; max-width:min(700px,78vw); white-space:pre-wrap; word-break:break-word;
+  }
+  .msg.user .bubble{background:#22314a; border-color:#2f4468}
+  .chip{
+    align-self:center; font-size:12px; color:var(--muted); background:#141821;
+    border:1px dashed var(--line); border-radius:999px; padding:5px 12px; max-width:82%;
+  }
+  .chip.ok{color:#b9f5d0; border-color:#245c3c}
+  .chip.bad{color:#ffc9c9; border-color:#5c2424}
+  .time{font-size:11px; color:#6b7684; margin-top:4px}
+  .sugg{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 2px}
+  .sugg button{font-size:12.5px; padding:8px 12px; border-radius:999px; background:#151a23; color:#c3cddb}
+
+  /* ---------- 控制台 ---------- */
+  #view-console{flex:1 1 auto; overflow-y:auto; display:none; padding:18px 0}
+  #view-console main{max-width:1000px; margin:0 auto; padding:0 18px; display:grid; gap:14px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px}
+  .card h2{font-size:13px; margin:0 0 12px; color:var(--muted); font-weight:600; letter-spacing:.4px}
+  .check{display:inline-flex; align-items:center; gap:7px; padding:9px 14px; border:1px solid var(--line);
+    border-radius:10px; background:var(--card2); cursor:pointer; user-select:none}
+  .check input{width:16px; height:16px; accent-color:var(--accent)}
+  .hint{color:var(--muted); font-size:12px; margin:10px 0 0}
+  #log{margin:0; height:300px; overflow:auto; background:#0a0c10; border:1px solid var(--line);
+    border-radius:10px; padding:12px; font:12px/1.65 Consolas,"Courier New",monospace;
+    white-space:pre-wrap; word-break:break-all; color:#c9d3e0}
+
+  /* ---------- 底部输入区 ---------- */
+  footer{
+    flex:0 0 auto; border-top:1px solid var(--line); background:rgba(15,17,21,.98); padding:12px 18px 16px;
+  }
+  .foot-inner{max-width:880px; margin:0 auto; display:flex; gap:10px; align-items:flex-end}
+  #chat-input{
+    flex:1 1 auto; resize:none; min-height:48px; max-height:150px; line-height:1.5; padding:12px 14px;
+    border-radius:14px;
+  }
+  #btn-send{
+    min-width:92px; padding:12px 18px; font-weight:700; border-color:transparent;
+    background:linear-gradient(135deg,#fe2c55,#ff5c8a); color:#fff;
+  }
+  #btn-send:hover:not(:disabled){filter:brightness(1.08)}
+  #btn-stop-task{min-width:100px; padding:12px 16px}
+  .foot-console{max-width:1000px; margin:0 auto; display:flex; justify-content:center; gap:14px}
+  .dash-table{width:100%; border-collapse:collapse; font-size:13px; margin-top:4px}
+  .dash-table th{text-align:center; color:var(--muted); font-weight:600; padding:6px 4px; border-bottom:1px solid #2a2f3a}
+  .dash-table td{padding:5px 4px; text-align:center; border-bottom:1px solid #1e232c}
+  .dash-table td.dash-name{text-align:left; max-width:340px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .dash-table tbody tr:hover{background:var(--card2)}
+  #btn-run{min-width:200px; padding:12px 26px; font-size:16px; font-weight:700;
+    background:linear-gradient(135deg,#fe2c55,#ff5c8a); color:#fff; border-color:transparent}
+  #btn-stop{min-width:150px; padding:12px 22px; font-size:15px}
+  .foot-hint{max-width:880px; margin:8px auto 0; color:#6b7684; font-size:11.5px; text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>抖音自动化智能体</h1>
+  <div class="tabs">
+    <button class="tab active" id="tab-chat">对话</button>
+    <button class="tab" id="tab-console">控制台</button>
+    <button class="tab" id="tab-dash">数据面板</button>
+  </div>
+  <span class="sub" id="srv"></span>
+  <span class="pill" id="status"><span class="dot"></span>空闲</span>
+  <select id="theme" title="换主题" style="padding:5px 8px;font-size:12.5px"><option value="">深色（默认）</option><option value="theme-sky">天蓝色</option><option value="theme-light">浅色</option><option value="theme-green">墨绿</option></select>
+  <button class="ghost" id="btn-settings" style="padding:6px 12px;font-size:12.5px">设置</button>
+</header>
+<div id="msg" hidden></div>
+
+<div id="settings">
+  <div class="row2">
+    <label style="flex:1 1 420px">DeepSeek API Key
+      <input type="password" id="set-key" placeholder="sk-..." style="width:100%;margin-top:4px">
+    </label>
+    <label>模型
+      <input type="text" id="set-model" style="width:170px;margin-top:4px">
+    </label>
+    <button id="btn-save-key" style="margin-top:18px">保存</button>
+    <button class="ghost" id="btn-clear-chat" style="margin-top:18px">清空对话</button>
+  </div>
+  <p class="hint" id="key-hint"></p>
+</div>
+
+<!-- ================= 对话 ================= -->
+<div id="view-chat">
+  <div class="chat-wrap" id="chat-list"></div>
+</div>
+
+<!-- ================= 控制台 ================= -->
+<div id="view-console">
+  <main>
+    <section class="card">
+      <h2>① 选择要操作的账号</h2>
+      <div class="row2">
+        <span id="acc-avatar" style="display:inline-flex;align-items:center;gap:8px">
+          <img id="acc-avatar-img" alt="" style="width:38px;height:38px;border-radius:50%;object-fit:cover;background:#2a2f3a;display:none">
+          <span id="acc-avatar-letter" style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#fe2c55,#ff7aa2);color:#fff;display:grid;place-items:center;font-weight:700">?</span>
+          <b id="acc-avatar-name" style="font-size:13px">（未选账号）</b>
+        </span>
+        <select id="account"></select>
+        <button class="ghost" id="btn-login">＋ 登录新账号</button>
+        <button class="ghost" id="btn-identify" title="重新读取这个账号的昵称，修「待识别」">识别昵称</button>
+        <button class="ghost" id="btn-rename">重命名</button>
+        <button class="ghost danger" id="btn-del">删除该账号</button>
+      </div>
+      <p class="hint" id="account-hint"></p>
+    </section>
+
+    <section class="card">
+      <h2>①·B 目标账号库（要操作谁的作品；选了「作品来源=目标账号」就用它）</h2>
+      <div class="row2">
+        <div id="target-list" style="flex:1;display:flex;flex-direction:column;gap:6px;min-height:44px"></div>
+        <button class="ghost" id="btn-add-target">＋ 添加目标账号</button>
+        <button class="ghost danger" id="btn-del-target">删除该目标</button>
+      </div>
+      <p class="hint" id="target-hint">还没有目标账号。点「＋ 添加目标账号」填抖音号或主页链接，程序会去搜一下并把昵称/头像/主页链接存下来。</p>
+    </section>
+
+    <section class="card">
+      <h2>② 勾选要执行的动作（这里的勾选不会被自动改回去）</h2>
+      <div class="row2">
+        <label class="check"><input type="checkbox" id="act-like" checked> 点赞</label>
+        <label class="check"><input type="checkbox" id="act-collect" checked> 收藏</label>
+        <label class="check"><input type="checkbox" id="act-comment" checked> 评论</label>
+      </div>
+      <div class="row2" style="margin-top:12px">
+        <label>处理作品条数 <input type="number" id="max-videos" min="1" max="50" value="5" style="width:80px"></label>
+        <label>作品来源
+          <select id="source" style="min-width:300px">
+            <option value="profile">关注流第一个作者的主页前 N 条</option>
+            <option value="target">目标账号（从上面的目标库选）</option>
+            <option value="search">指定抖音号 / 主页链接</option>
+            <option value="feed">关注流里当前播放的那条起</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="dry-run"> 试运行（只检测，不做任何操作）</label>
+      </div>
+      <div class="row2" style="margin-top:10px">
+        <label class="check"><input type="checkbox" id="watch-full"> 完播（动做完后把视频播到底）</label>
+        <label class="check"><input type="checkbox" id="watch-full-mute" checked> 完播时静音</label>
+        <span class="hint" style="margin:0">先检测是否已播过一遍；没播过才补播（浏览器不允许带声音自动播放，所以默认静音）</span>
+      </div>
+      <div class="row2" style="margin-top:10px">
+        <label class="check"><input type="checkbox" id="parallel"> 并行执行（多开浏览器窗口同时跑）</label>
+        <label>最多同时 <input type="number" id="max-parallel" min="1" max="9" value="3" style="width:64px"> 个窗口</label>
+        <span class="hint" style="margin:0">不勾选 = 一个账号跑完再跑下一个（更稳）</span>
+      </div>
+      <div class="row2" id="target-row" style="margin-top:10px" hidden>
+        <label style="flex:1">目标抖音号 / 主页链接
+          <input type="text" id="target-query" style="width:100%;min-width:380px"
+                 placeholder="填对方的抖音号、主页链接、短链或作品链接（也可以直接填昵称）">
+        </label>
+      </div>
+      <div class="row2" style="margin-top:10px">
+        <label>只浏览：停留 <input type="number" id="stay-seconds" min="5" max="3600" value="60" style="width:76px"> 秒</label>
+        <button class="ghost" id="btn-browse" title="只打开页面停留，不点赞不收藏不评论（养号）">🕒 只浏览（不互动）</button>
+        <span class="hint" style="margin:0">浏览用人话跟智能体说也行，比如"让这个号去某某主页停留 60 秒"</span>
+      </div>
+      <p class="hint" id="source-hint"></p>
+    </section>
+
+    <section class="card">
+      <h2>③ 运行日志 <button class="ghost" id="btn-clear" style="float:right;padding:2px 10px;font-size:12px;margin-top:-4px">清空</button></h2>
+      <pre id="log"></pre>
+    </section>
+  </main>
+</div>
+
+<!-- ================= 数据面板 ================= -->
+<div id="view-dash" style="flex:1 1 auto; overflow-y:auto; display:none; padding:18px 0">
+  <main>
+    <section class="card">
+      <h2>数据面板
+        <span style="float:right;display:flex;gap:8px;align-items:center">
+          <select id="dash-days" style="padding:4px 8px">
+            <option value="1" selected>今天</option>
+            <option value="7">近 7 天</option>
+            <option value="30">近 30 天</option>
+          </select>
+          <input id="dash-filter" placeholder="按昵称筛选" style="padding:4px 8px;width:130px">
+          <button class="ghost" id="btn-dash-refresh" style="padding:4px 10px">⟳ 刷新</button>
+          <button id="btn-dash-export" style="padding:4px 10px">⬇ 导出 Excel</button>
+        </span>
+      </h2>
+      <p class="hint" id="dash-hint">点「⟳ 刷新」读取统计（数据来自每次成功动作的账本 data/action_log.jsonl）</p>
+
+      <h3 style="margin:12px 0 6px;font-size:13px">① 操作号统计</h3>
+      <table class="dash-table">
+        <thead><tr><th>序号</th><th>操作号</th><th>点赞</th><th>收藏</th><th>评论</th><th>推荐</th><th>合计</th></tr></thead>
+        <tbody id="dash-acc-body"><tr><td colspan="7" class="hint">（还没有数据：先跑一批任务）</td></tr></tbody>
+      </table>
+
+      <h3 style="margin:16px 0 6px;font-size:13px">② 目标号统计（按作品去重）</h3>
+      <table class="dash-table">
+        <thead><tr><th>序号</th><th>目标号</th><th>作品数</th><th>点赞</th><th>收藏</th><th>评论</th><th>推荐</th></tr></thead>
+        <tbody id="dash-tgt-body"><tr><td colspan="7" class="hint">（还没有数据：先跑一批任务）</td></tr></tbody>
+      </table>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="foot-inner" id="foot-chat">
+    <button id="btn-attach" class="ghost" title="上传包含抖音号的 txt/csv，自动记进目标库（只记号码）"
+            style="min-width:52px;font-size:20px;line-height:1">＋</button>
+    <textarea id="chat-input" placeholder="说一句话，比如：随机控制 3 个账号，给某个抖音号的最新作品点赞收藏评论
+（Enter 发送，Shift+Enter 换行）"></textarea>
+    <div style="display:flex;flex-direction:column;gap:6px;min-width:118px">
+      <button id="btn-questions" class="ghost" title="点开挑一句常用问题（内容可以让智能体增删改）">常用问题 ▴</button>
+      <button id="btn-send">发送</button>
+      <button id="btn-stop-task" class="ghost" disabled>■ 停止运行</button>
+    </div>
+  </div>
+  <div id="questions-panel" hidden></div>
+  <div class="foot-console" id="foot-console" style="display:none">
+    <button id="btn-stop" disabled>■ 停止运行</button>
+    <button id="btn-run">▶ 运行</button>
+  </div>
+  <div class="foot-hint" id="foot-hint">任务在后台依次执行（一个账号跑完再跑下一个）</div>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const UI_VERSION = '2026-10-13.1';
+const FORM_KEYS = ['act-like', 'act-collect', 'act-comment', 'max-videos', 'source', 'target-query', 'dry-run', 'parallel', 'max-parallel', 'watch-full', 'watch-full-mute'];
+
+let logIndex = 0;
+let chatIndex = 0;
+let defaultsApplied = false;
+let formTouched = false;
+let lastSummary = null;
+let lastTargets = null;
+let selectedTargetId = '';
+let busy = false;
+let chatBusy = false;
+
+/* ---------------- 公共 ---------------- */
+async function api(path, payload) {
+  try {
+    const opt = payload === undefined ? {} : {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    };
+    const res = await fetch(path, opt);
+    return await res.json();
+  } catch (e) {
+    return { ok: false, message: '请求失败：' + e };
+  }
+}
+
+function showMsg(text, kind) {
+  const el = $('msg');
+  el.hidden = false;
+  el.className = kind || '';
+  el.textContent = text;
+}
+
+/* ---------------- 视图切换 ---------------- */
+function setView(which) {
+  const isChat = which === 'chat';
+  const isDash = which === 'dash';
+  $('tab-chat').classList.toggle('active', isChat);
+  $('tab-console').classList.toggle('active', !isChat && !isDash);
+  if ($('tab-dash')) $('tab-dash').classList.toggle('active', isDash);
+  $('view-chat').style.display = isChat ? 'block' : 'none';
+  $('view-console').style.display = (!isChat && !isDash) ? 'block' : 'none';
+  if ($('view-dash')) $('view-dash').style.display = isDash ? 'block' : 'none';
+  $('foot-chat').style.display = isChat ? 'flex' : 'none';
+  $('foot-console').style.display = (!isChat && !isDash) ? 'flex' : 'none';
+  if (isChat) scrollChat();
+  if (isDash) loadDashboard();
+}
+$('tab-chat').onclick = () => setView('chat');
+$('tab-console').onclick = () => setView('console');
+if ($('tab-dash')) $('tab-dash').onclick = () => setView('dash');
+
+/* ---------------- 数据面板（网页端） ---------------- */
+function dashDays() {
+  const v = $('dash-days') ? $('dash-days').value : '1';
+  return v;
+}
+async function loadDashboard() {
+  try {
+    const r = await fetch('/api/dashboard?days=' + encodeURIComponent(dashDays()));
+    const d = await r.json();
+    if (!d.ok) { if ($('dash-hint')) $('dash-hint').textContent = d.message || '统计失败'; return; }
+    window.__dash = d;
+    renderDashTable('dash-acc-body', d.accounts, ['likes', 'collects', 'comments', 'recommends', 'total']);
+    renderDashTable('dash-tgt-body', d.targets, ['works', 'likes', 'collects', 'comments', 'recommends']);
+    const t = d.totals || {};
+    const kw = ($('dash-filter') ? $('dash-filter').value : '').trim().toLowerCase();
+    if ($('dash-hint')) {
+      $('dash-hint').textContent =
+        (d.range_label || '') + ' ｜ 更新于 ' + (d.updated_at || '') +
+        ' ｜ 合计 点赞 ' + (t.likes || 0) + ' ｜ 收藏 ' + (t.collects || 0) +
+        ' ｜ 评论 ' + (t.comments || 0) + ' ｜ 推荐 ' + (t.recommends || 0) +
+        ' ｜ 涉及作品 ' + (t.works || 0) + ' 条' +
+        (kw ? '（已按筛选过滤）' : '');
+    }
+  } catch (e) {
+    if ($('dash-hint')) $('dash-hint').textContent = '连不上服务端：' + e;
+  }
+}
+function renderDashTable(bodyId, rows, cols) {
+  const body = $(bodyId);
+  if (!body) return;
+  const kw = ($('dash-filter') ? $('dash-filter').value : '').trim().toLowerCase();
+  body.innerHTML = '';
+  (rows || []).forEach(function (s, i) {
+    const name = String(s.name || '');
+    if (kw && name.toLowerCase().indexOf(kw) < 0) return;
+    const tr = document.createElement('tr');
+    let html = '<td>' + (i + 1) + '</td><td class="dash-name">' + escapeHtml(name) + '</td>';
+    cols.forEach(function (c) { html += '<td>' + (s[c] || 0) + '</td>'; });
+    tr.innerHTML = html;
+    body.appendChild(tr);
+  });
+  if (!body.children.length) {
+    body.innerHTML = '<tr><td colspan="' + (cols.length + 2) + '" class="hint">（还没有数据：先跑一批任务，账本里才会有记录）</td></tr>';
+  }
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+  });
+}
+async function exportDashboard() {
+  try {
+    const r = await fetch('/api/dashboard/export', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ days: dashDays() })
+    });
+    const d = await r.json();
+    showMsg(d.ok ? ('✔ ' + (d.message || '已导出')) : ('✘ ' + (d.message || '导出失败')));
+  } catch (e) { showMsg('✘ 导出失败：' + e); }
+}
+if ($('btn-dash-refresh')) $('btn-dash-refresh').onclick = loadDashboard;
+if ($('btn-dash-export')) $('btn-dash-export').onclick = exportDashboard;
+if ($('dash-days')) $('dash-days').onchange = loadDashboard;
+if ($('dash-filter')) $('dash-filter').oninput = function () { if (window.__dash) { renderDashTable('dash-acc-body', window.__dash.accounts, ['likes', 'collects', 'comments', 'recommends', 'total']); renderDashTable('dash-tgt-body', window.__dash.targets, ['works', 'likes', 'collects', 'comments', 'recommends']); } };
+
+/* ---------------- ＋ 上传号码（txt/csv → 只记抖音号） ---------------- */
+function pickNumberFile() {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.txt,.csv,.json,.log,text/plain';
+  inp.multiple = true;
+  inp.onchange = function () {
+    const files = Array.from(inp.files || []);
+    let pending = files.length;
+    if (!pending) return;
+    files.forEach(function (f) {
+      const fr = new FileReader();
+      fr.onload = function () {
+        const ids = extractDouyinIds(String(fr.result || ''));
+        if (ids.length) addTargetsQuick(ids);
+        else showMsg('⚠️ ' + f.name + ' 里没识别到抖音号');
+        if (--pending === 0) { /* 全部处理完 */ }
+      };
+      fr.onerror = function () { showMsg('✘ 读不了文件：' + f.name); if (--pending === 0) {} };
+      fr.readAsText(f, 'utf-8');
+    });
+  };
+  inp.click();
+}
+function extractDouyinIds(text) {
+  const out = [];
+  const cleaned = String(text || '').replace(/https?:\/\/\S+/g, ' ').replace(/\bwww\.\S+/g, ' ');
+  const re = /(?<![A-Za-z0-9_])([A-Za-z0-9_]{5,30})(?![A-Za-z0-9_])/g;
+  let m;
+  while ((m = re.exec(cleaned)) !== null) {
+    const t = m[1].replace(/^_+|_+$/g, '');
+    const low = t.toLowerCase();
+    if (['https', 'http', 'www', 'com', 'cn', 'douyin', 'user', 'video', 'note', 'html'].indexOf(low) >= 0) continue;
+    if (t.indexOf('MS4w') === 0) continue;
+    if (/^\d+$/.test(t) && t.length < 8) continue;
+    if (out.indexOf(t) < 0) out.push(t);
+  }
+  return out;
+}
+async function addTargetsQuick(ids) {
+  try {
+    const r = await fetch('/api/targets/add', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ queries: ids })
+    });
+    const d = await r.json();
+    showMsg((d.ok ? '✔ ' : '✘ ') + (d.message || '') + '　号码：' + ids.join('、'));
+    setTimeout(() => { fetch('/api/state').then(x => x.json()).then(s => { if (s.targets) lastTargets = s.targets; renderTargets(s.targets); }).catch(() => {}); }, 600);
+  } catch (e) { showMsg('✘ 添加失败：' + e); }
+}
+if ($('btn-attach')) $('btn-attach').onclick = pickNumberFile;
+
+/* ---------------- 状态胶囊 ---------------- */
+function updateButtons(s) {
+  const running = !!(s && s.running);
+  $('btn-run').disabled = running;
+  $('btn-stop').disabled = !running;
+  $('btn-stop-task').disabled = !running;
+  $('btn-login').disabled = running;
+  $('btn-rename').disabled = running || !$('account').value;
+  $('btn-identify').disabled = running || !$('account').value;
+  $('btn-del').disabled = running || !$('account').value;
+  $('btn-browse').disabled = running || !$('account').value;
+}
+
+function renderState(s) {
+  const running = !!(s && s.running);
+  const pill = $('status');
+  if (running) {
+    const modeTxt = { 'dry-run': '（试运行）', login: '（登录中）', identify: '（识别昵称中）', browse: '（浏览中）' };
+    const mode = modeTxt[s.mode] || '';
+    const tgt = s.target ? ' → ' + s.target : '';
+    const prog = s.progress ? ' [' + s.progress + ']' : '';
+    pill.className = 'pill running';
+    pill.innerHTML = '<span class="dot"></span>运行中：' + (s.account_name || '') + tgt + prog + mode;
+    updateButtons(s);
+    return;
+  }
+  if (s && s.result) {
+    const map = {
+      ok: ['已完成', 'pill ok'],
+      failed: ['有失败项', 'pill warn'],
+      stopped: ['已停止', 'pill warn'],
+      error: ['出错了', 'pill err'],
+    };
+    const item = map[s.result] || ['空闲', 'pill'];
+    pill.className = item[1];
+    pill.innerHTML = '<span class="dot"></span>' + item[0] + '：' + (s.message || '');
+  } else {
+    pill.className = 'pill';
+    pill.innerHTML = '<span class="dot"></span>空闲';
+  }
+  updateButtons(s);
+}
+
+/* ---------------- 主题 ---------------- */
+const THEME_KEY = 'dsh-theme';
+function applyTheme(v) {
+  document.body.className = v || '';
+  try { localStorage.setItem(THEME_KEY, v || ''); } catch (e) {}
+}
+$('theme').onchange = () => applyTheme($('theme').value);
+applyTheme(localStorage.getItem(THEME_KEY) || '');
+$('theme').value = localStorage.getItem(THEME_KEY) || '';
+
+/* ---------------- 常用问题弹层 ---------------- */
+function renderQuestionPanel() {
+  const box = $('questions-panel');
+  const items = window.__questions || [];
+  box.innerHTML = '';
+  if (!items.length) {
+    box.innerHTML = '<div style="color:var(--muted);font-size:12.5px">还没有常用问题。跟智能体说「把这句话加到常用问题」就能加。</div>';
+    return;
+  }
+  items.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.textContent = (i + 1) + '. ' + t;
+    b.onclick = () => {
+      $('chat-input').value = t;
+      $('chat-input').focus();
+      box.hidden = true;
+      $('btn-questions').textContent = '常用问题 ▴';
+    };
+    box.appendChild(b);
+  });
+}
+function toggleQuestions() {
+  const box = $('questions-panel');
+  if (box.hidden) { renderQuestionPanel(); box.hidden = false; $('btn-questions').textContent = '常用问题 ▾'; }
+  else { box.hidden = true; $('btn-questions').textContent = '常用问题 ▴'; }
+}
+$('btn-questions').onclick = toggleQuestions;
+document.addEventListener('click', (e) => {
+  const box = $('questions-panel');
+  if (box.hidden) return;
+  if (e.target.id === 'btn-questions' || box.contains(e.target)) return;
+  box.hidden = true;
+  $('btn-questions').textContent = '常用问题 ▴';
+});
+/* ---------------- 对话渲染 ---------------- */
+function scrollChat() {
+  const box = $('view-chat');
+  box.scrollTop = box.scrollHeight;
+}
+
+function addMsg(kind, text, ts) {
+  const wrap = $('chat-list');
+  if (kind === 'tool' || kind === 'tool_result' || kind === 'error' || kind === 'notice') {
+    const chip = document.createElement('div');
+    const bad = kind === 'error' || ((kind === 'tool_result' || kind === 'notice') && text.indexOf('❌') === 0)
+      || (kind === 'notice' && text.indexOf('⚠️') === 0);
+    chip.className = 'chip' + (bad ? ' bad' : ((kind === 'tool_result' || kind === 'notice') ? ' ok' : ''));
+    chip.textContent = text;
+    wrap.appendChild(chip);
+    return;
+  }
+  const row = document.createElement('div');
+  row.className = 'msg ' + (kind === 'user' ? 'user' : 'ai');
+  const who = document.createElement('div');
+  who.className = 'who';
+  who.textContent = kind === 'user' ? '我' : 'AI';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.appendChild(document.createTextNode(text));
+  if (ts) {
+    const t = document.createElement('div');
+    t.className = 'time';
+    t.textContent = ts;
+    bubble.appendChild(t);
+  }
+  row.appendChild(who);
+  row.appendChild(bubble);
+  wrap.appendChild(row);
+}
+
+function addSuggestions(list) {
+  const wrap = $('chat-list');
+  const items = (list && list.length) ? list : ['列出账号库里有哪些账号', '现在跑到哪了？'];
+  // 已经画过就用最新的内容替换（智能体改了常用问题也能同步）
+  let box = document.getElementById('sugg-box');
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'sugg';
+    box.id = 'sugg-box';
+    wrap.appendChild(box);
+  }
+  const sig = items.join('|');
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  box.innerHTML = '';
+  const tog = document.createElement('button');
+  const collapsed = localStorage.getItem('dsh-hide-questions') === '1';
+  tog.textContent = collapsed ? '▸ 常用问题' : '▾ 常用问题';
+  tog.style.cssText = 'font-size:12px;padding:6px 10px;border-radius:999px;background:#1e222b;color:#9aa4b2';
+  tog.onclick = () => {
+    const hide = localStorage.getItem('dsh-hide-questions') !== '1';
+    localStorage.setItem('dsh-hide-questions', hide ? '1' : '0');
+    box.dataset.sig = '';
+    addSuggestions(items);
+  };
+  box.appendChild(tog);
+  if (collapsed) return;
+  items.slice(0, 8).forEach((t) => {
+    const b = document.createElement('button');
+    b.textContent = t.length > 22 ? t.slice(0, 21) + '…' : t;
+    b.title = t;
+    b.onclick = () => { $('chat-input').value = t; $('chat-input').focus(); };
+    box.appendChild(b);
+  });
+}
+
+/* ---------------- 轮询 ---------------- */
+async function tickLogs() {
+  const d = await api('/api/logs?since=' + logIndex);
+  if (!d) return;
+  if (d.lines && d.lines.length) {
+    const box = $('log');
+    const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
+    box.textContent += d.lines.join('\n') + '\n';
+    if (atBottom) box.scrollTop = box.scrollHeight;
+  }
+  if (typeof d.next === 'number') logIndex = d.next;
+  if (d.state) renderState(d.state);
+}
+
+async function tickChat() {
+  const d = await api('/api/chat?since=' + chatIndex);
+  if (!d) return;
+  if (d.events && d.events.length) {
+    d.events.forEach((ev) => addMsg(ev.type, ev.text, (ev.type === 'user' || ev.type === 'assistant') ? ev.ts : ''));
+    chatIndex = d.next;
+    scrollChat();
+  }
+  if (d.agent) {
+    chatBusy = !!d.agent.busy;
+    $('btn-send').disabled = chatBusy;
+    $('btn-send').textContent = chatBusy ? '思考中…' : '发送';
+  }
+  if (d.state) renderState(d.state);
+}
+
+async function refresh() {
+  const d = await api('/api/state');
+  if (!d || d.ok === false) return;
+  renderAccounts(d.accounts);
+  renderTargets(d.targets);
+  if (d.questions) { window.__questions = d.questions; $('btn-questions').textContent = '常用问题 ▴ ' + d.questions.length; }
+  renderState(d.state);
+  if (!defaultsApplied && d.defaults) {
+    if (!formTouched) applyDefaults(d.defaults);
+    else toggleTargetRow();
+    defaultsApplied = true;
+  }
+  if (d.code_version && d.code_version !== UI_VERSION) {
+    showMsg('⚠️ 服务端运行的还是旧代码（服务端 ' + d.code_version + ' / 页面 ' + UI_VERSION +
+      '）：请关掉黑窗口重新运行 web.bat，然后按 F5 刷新本页。', 'err');
+  }
+  if (d.server_started) $('srv').textContent = '服务启动于 ' + d.server_started;
+}
+
+/* ---------------- 控制台表单 ---------------- */
+function saveForm() {
+  try {
+    const data = {};
+    FORM_KEYS.forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      data[id] = el.type === 'checkbox' ? el.checked : el.value;
+    });
+    localStorage.setItem('douyin-auto-form', JSON.stringify(data));
+  } catch (e) {}
+}
+function loadForm() {
+  try {
+    const raw = localStorage.getItem('douyin-auto-form');
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    FORM_KEYS.forEach((id) => {
+      const el = $(id);
+      if (!el || !(id in data)) return;
+      if (el.type === 'checkbox') el.checked = !!data[id];
+      else el.value = data[id];
+    });
+    return true;
+  } catch (e) { return false; }
+}
+function bindForm() {
+  FORM_KEYS.forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    const mark = () => { formTouched = true; saveForm(); };
+    el.addEventListener('change', () => { mark(); if (id === 'source') toggleTargetRow(); });
+    el.addEventListener('input', mark);
+  });
+}
+function applyDefaults(def) {
+  $('max-videos').value = def.max_videos;
+  $('source').value = def.source;
+  $('target-query').value = def.target_query || '';
+  $('act-like').checked = def.actions.includes('like');
+  $('act-collect').checked = def.actions.includes('collect');
+  $('act-comment').checked = def.actions.includes('comment');
+  if (def.watch_full !== undefined) $('watch-full').checked = !!def.watch_full;
+  if (def.watch_full_mute !== undefined) $('watch-full-mute').checked = !!def.watch_full_mute;
+  toggleTargetRow();
+}
+function toggleTargetRow() {
+  const v = $('source').value;
+  const isSearch = v === 'search';
+  $('target-row').hidden = !isSearch;
+  const hints = {
+    profile: '先从「关注」页认出第一个作者，再进他主页取前 N 条作品。',
+    target: '用上面目标账号库里选中的那个（主页链接）作为目标，进他主页取前 N 条作品。',
+    search: '按你填的抖音号/链接找到那个人（抖音号会走站内搜索），再进他主页取前 N 条作品。',
+    feed: '直接用关注流里正在播放的那条作品，再点右侧箭头往下翻（关注流是混排的，作者一变就停）。',
+  };
+  $('source-hint').textContent = hints[v] || '';
+}
+function renderAccounts(summary) {
+  lastSummary = summary;
+  const sel = $('account');
+  const keep = sel.value;
+  sel.innerHTML = '';
+  const accounts = (summary && summary.accounts) || [];
+  accounts.forEach((a) => {
+    const o = document.createElement('option');
+    o.value = a.id;
+    o.textContent = a.display_name + (a.has_login ? '' : '（无登录态）') + (a.runs ? ' · 已运行 ' + a.runs + ' 次' : '');
+    sel.appendChild(o);
+  });
+  if (!accounts.length) {
+    const o = document.createElement('option');
+    o.value = '';
+    o.textContent = '（还没有账号，点右边「登录新账号」）';
+    sel.appendChild(o);
+  }
+  if (keep && accounts.some((a) => a.id === keep)) sel.value = keep;
+  updateHint();
+}
+function renderTargets(summary) {
+  lastTargets = summary;
+  const box = $('target-list');
+  const items = (summary && summary.targets) || [];
+  box.innerHTML = '';
+  if (selectedTargetId && !items.some((t) => t.id === selectedTargetId)) selectedTargetId = '';
+  if (!selectedTargetId && items.length) selectedTargetId = items[0].id;
+  items.forEach((t) => {
+    const row = document.createElement('div');
+    row.className = 'acc-row' + (t.id === selectedTargetId ? ' sel' : '');
+    row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;cursor:pointer';
+    const av = document.createElement('span');
+    av.style.cssText = 'width:36px;height:36px;border-radius:50%;background:#2b3444;display:grid;place-items:center;overflow:hidden;flex:0 0 auto';
+    if (t.avatar) {
+      const img = document.createElement('img');
+      img.src = t.avatar;
+      img.style.cssText = 'width:36px;height:36px;object-fit:cover';
+      img.onerror = () => { av.innerHTML = ''; av.textContent = (t.nickname || '?').slice(0, 1); };
+      av.appendChild(img);
+    } else {
+      av.textContent = (t.nickname || '?').slice(0, 1);
+    }
+    const txt = document.createElement('span');
+    txt.innerHTML = '<b>' + (t.nickname || '(未识别)') + '</b><br><span style="color:var(--muted);font-size:12px">' +
+      (t.douyin_id ? '抖音号：' + t.douyin_id + '　' : '') + (t.runs ? '已用 ' + t.runs + ' 次' : '') + '</span>';
+    row.appendChild(av);
+    row.appendChild(txt);
+    row.onclick = () => { selectedTargetId = t.id; renderTargets(summary); };
+    box.appendChild(row);
+  });
+  $('target-hint').textContent = items.length
+    ? ('共 ' + items.length + ' 个目标账号；当前选中：' + ((items.find((t) => t.id === selectedTargetId) || {}).nickname || '无'))
+    : '还没有目标账号。点「＋ 添加目标账号」填抖音号或主页链接，程序会去搜一下并把昵称/头像/主页链接存下来。';
+}
+
+function updateHint() {
+  const id = $('account').value;
+  const a = ((lastSummary && lastSummary.accounts) || []).find((x) => x.id === id);
+  const box = $('account-hint');
+  // 头像 + 昵称（昵称左边就是头像）
+  const img = $('acc-avatar-img');
+  const letter = $('acc-avatar-letter');
+  const nameEl = $('acc-avatar-name');
+  if (!a) {
+    img.style.display = 'none';
+    letter.style.display = 'grid';
+    letter.textContent = '?';
+    nameEl.textContent = '（未选账号）';
+    box.textContent = lastSummary ? '账号库目录：' + lastSummary.root : '';
+    return;
+  }
+  nameEl.textContent = a.nickname || '（待识别）';
+  letter.textContent = (a.nickname || '?').trim().charAt(0) || '?';
+  if (a.avatar) {
+    img.src = a.avatar;
+    img.style.display = 'block';
+    letter.style.display = 'none';
+  } else {
+    img.style.display = 'none';
+    letter.style.display = 'grid';
+  }
+  const bits = ['账号 id：' + a.id];
+  if (a.sec_uid) bits.push('sec_uid：' + a.sec_uid.slice(0, 18) + '…');
+  bits.push(a.last_used_at ? '最近使用：' + a.last_used_at : '还没运行过');
+  bits.push(a.has_login ? '有浏览器目录' : '还没有浏览器目录（运行时会弹二维码）');
+  box.textContent = bits.join('　|　');
+}
+
+/* ---------------- 事件绑定 ---------------- */
+$('account').onchange = updateHint;
+
+$('btn-send').onclick = async () => {
+  const text = ($('chat-input').value || '').trim();
+  if (!text) return;
+  const d = await api('/api/chat', { text: text });
+  if (!d.ok) { showMsg('✘ ' + (d.message || '发送失败'), 'err'); return; }
+  $('chat-input').value = '';
+  await tickChat();
+};
+
+$('chat-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    $('btn-send').click();
+  }
+});
+
+$('btn-stop-task').onclick = async () => {
+  const d = await api('/api/chat/stop', {});
+  showMsg((d.ok ? '✔ ' : '✘ ') + d.message, d.ok ? '' : 'err');
+  tickChat();
+};
+
+$('btn-settings').onclick = async () => {
+  const box = $('settings');
+  box.style.display = box.style.display === 'block' ? 'none' : 'block';
+  if (box.style.display === 'block') {
+    const d = await api('/api/settings/deepseek');
+    if (d && d.ok) {
+      $('set-model').value = d.model || 'deepseek-chat';
+      $('key-hint').textContent = d.ready
+        ? ('当前已配置：' + d.model + '（来源：' + (d.key_source || '未知') + '，末尾 ' + (d.key_tail || '?') + '）')
+        : '还没配置 API Key。填一个 DeepSeek 的 key（sk- 开头）保存即可，会存在 data/deepseek.json（不会提交到 git）。';
+    }
+  }
+};
+
+$('btn-save-key').onclick = async () => {
+  const d = await api('/api/settings/deepseek', { api_key: $('set-key').value, model: $('set-model').value });
+  showMsg((d.ok ? '✔ ' : '✘ ') + (d.message || ''), d.ok ? 'ok' : 'err');
+  $('set-key').value = '';
+  $('settings').style.display = 'none';
+};
+
+$('btn-clear-chat').onclick = async () => {
+  if (!confirm('清空所有对话记录？')) return;
+  await api('/api/chat/reset', {});
+  $('chat-list').innerHTML = '';
+  $('chat-list').dataset.sugg = '';
+  chatIndex = 0;
+  addSuggestions((lastSummary && lastSummary.questions) || (window.__questions || []));
+};
+
+$('btn-run').onclick = async () => {
+  if (busy) return;
+  const source = $('source').value;
+  let targetQuery = ($('target-query').value || '').trim();
+  let realSource = source;
+  if (source === 'target') {
+    const t = ((lastTargets && lastTargets.targets) || []).find((x) => x.id === selectedTargetId);
+    if (!t) { showMsg('✘ 上面还没有可用的目标账号，先点「＋ 添加目标账号」', 'err'); return; }
+    targetQuery = t.url || t.sec_uid || t.nickname;
+    realSource = 'search';
+  }
+  if (realSource === 'search' && !targetQuery) {
+    showMsg('✘ 选了「指定抖音号 / 主页链接」，请先填上目标', 'err');
+    $('target-query').focus();
+    return;
+  }
+  busy = true;
+  const payload = {
+    account_id: $('account').value,
+    like: $('act-like').checked,
+    collect: $('act-collect').checked,
+    comment: $('act-comment').checked,
+    max_videos: parseInt($('max-videos').value || '5', 10),
+    source: realSource,
+    target_query: targetQuery,
+    dry_run: $('dry-run').checked,
+    parallel: $('parallel').checked,
+    max_parallel: parseInt($('max-parallel').value || '3', 10),
+    watch_full: $('watch-full').checked,
+    watch_full_mute: $('watch-full-mute').checked,
+  };
+  const d = await api('/api/start', payload);
+  busy = false;
+  showMsg((d.ok ? '✔ ' : '✘ ') + (d.message || ''), d.ok ? 'ok' : 'err');
+  tickLogs();
+};
+
+$('btn-stop').onclick = async () => {
+  const d = await api('/api/stop', {});
+  showMsg((d.ok ? '✔ ' : '✘ ') + d.message, d.ok ? '' : 'err');
+  tickLogs();
+};
+
+$('btn-login').onclick = async () => {
+  if (!confirm('会新建一个账号并打开 Chrome 让你扫码登录，确定吗？')) return;
+  const d = await api('/api/login', {});
+  showMsg((d.ok ? '✔ ' : '✘ ') + (d.message || ''), d.ok ? '' : 'err');
+  refresh(); tickLogs();
+};
+
+$('btn-add-target').onclick = async () => {
+  const q = prompt('填要加入目标库的抖音号（如 某个抖音号）、主页链接或昵称：');
+  if (!q) return;
+  const d = await api('/api/targets/add', { query: q, account_id: $('account').value });
+  showMsg((d.ok ? '✔ ' : '✘ ') + (d.message || ''), d.ok ? 'ok' : 'err');
+  tickLogs();
+};
+
+$('btn-del-target').onclick = async () => {
+  if (!selectedTargetId) { showMsg('✘ 先在上面点一个目标账号', 'err'); return; }
+  if (!confirm('从目标库删掉这条记录？（只删记录，不影响对方账号）')) return;
+  const d = await api('/api/targets/delete', { key: selectedTargetId });
+  showMsg((d.ok ? '✔ ' : '✘ ') + d.message, d.ok ? 'ok' : 'err');
+  refresh();
+};
+
+$('btn-identify').onclick = async () => {
+  const id = $('account').value;
+  if (!id) return;
+  const d = await api('/api/accounts/identify', { account_id: id });
+  showMsg((d.ok ? '✔ ' : '✘ ') + (d.message || ''), d.ok ? 'ok' : 'err');
+  tickLogs();
+};
+
+$('btn-browse').onclick = async () => {
+  const id = $('account').value;
+  if (!id) { showMsg('✘ 先在左边选一个账号', 'err'); return; }
+  const d = await api('/api/browse', {
+    account_id: id,
+    where: $('source').value,
+    target_query: ($('target-query').value || '').trim(),
+    seconds: parseInt($('stay-seconds').value || '60', 10),
+    scroll: true,
+  });
+  showMsg((d.ok ? '✔ ' : '✘ ') + (d.message || ''), d.ok ? 'ok' : 'err');
+  tickLogs();
+};
+
+$('btn-rename').onclick = async () => {
+  const id = $('account').value;
+  if (!id) return;
+  const a = ((lastSummary && lastSummary.accounts) || []).find((x) => x.id === id) || {};
+  const name = prompt('给这个账号起个便于识别的名字：', a.nickname || '');
+  if (name === null) return;
+  const d = await api('/api/accounts/rename', { account_id: id, nickname: name });
+  showMsg((d.ok ? '✔ ' : '✘ ') + d.message, d.ok ? '' : 'err');
+  refresh();
+};
+
+$('btn-del').onclick = async () => {
+  const id = $('account').value;
+  if (!id) return;
+  if (!confirm('删除账号 ' + id + ' 的全部数据（登录态 + 处理记录）？不可恢复。')) return;
+  const d = await api('/api/accounts/delete', { account_id: id });
+  showMsg((d.ok ? '✔ ' : '✘ ') + d.message, d.ok ? '' : 'err');
+  refresh();
+};
+
+$('btn-clear').onclick = async () => {
+  const d = await api('/api/logs/clear', {});
+  if (typeof d.next === 'number') logIndex = d.next;
+  $('log').textContent = '';
+};
+
+/* ---------------- 启动 ---------------- */
+const restored = loadForm();
+if (restored) formTouched = true;
+bindForm();
+toggleTargetRow();
+setView('chat');
+addSuggestions([]);
+refresh();
+tickLogs();
+tickChat();
+setInterval(tickLogs, 1200);
+setInterval(tickChat, 1000);
+setInterval(refresh, 6000);
+</script>
+</body>
+</html>
